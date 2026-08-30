@@ -100,6 +100,16 @@ export default function SalesTableRow({ sale, isLast }: Props) {
           >
             {sale.seller_name}
           </span>
+          <span
+            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border transition-colors ${
+              isDistributed
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            }`}
+            title={isDistributed ? 'Repartido' : 'A repartir'}
+          >
+            {isDistributed ? 'R' : 'AR'}
+          </span>
         </div>
 
         <div className="col-span-2 sm:col-span-1">
