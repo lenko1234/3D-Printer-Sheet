@@ -63,9 +63,10 @@ export function calculatePieceCost(
 /**
  * Distribuye la ganancia neta entre Rober y Cris.
  *
- * Reglas exactas del Excel:
+ * Reglas:
  *  Rober vende → Rober 70%, Cris 30%
  *  Cris vende  → Cris 80%,  Rober 20%
+ *  Vendedor Externo / Otro → Rober 50%, Cris 50%
  */
 export function calculateProfitShare(
   net_profit: number,
@@ -76,10 +77,16 @@ export function calculateProfitShare(
       rober: round2(net_profit * 0.7),
       cris: round2(net_profit * 0.3),
     }
-  } else {
+  } else if (seller === 'Cris') {
     return {
       rober: round2(net_profit * 0.2),
       cris: round2(net_profit * 0.8),
+    }
+  } else {
+    // Vendedor Externo / Afiliado
+    return {
+      rober: round2(net_profit * 0.5),
+      cris: round2(net_profit * 0.5),
     }
   }
 }

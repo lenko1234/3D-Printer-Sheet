@@ -3,9 +3,9 @@
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { registerSale } from '@/lib/actions'
-import { formatARS } from '@/lib/calculations'
+import { calculateProfitShare, formatARS } from '@/lib/calculations'
 import type { SellerName } from '@/types/database'
-import { Loader2, CheckCircle2 } from 'lucide-react'
+import { Loader2, CheckCircle2, UserCheck } from 'lucide-react'
 
 interface Props {
   userProfile: { role: SellerName; display_name: string } | null
@@ -30,10 +30,15 @@ export default function SaleForm({ userProfile }: Props) {
     ? (costFilament + costElectricity + costLabor)
     : rawTotalCost
 
+  const initialRole = userProfile?.role ?? 'Rober'
+  const initialSellerType = (initialRole === 'Cris' || initialRole === 'Rober') ? initialRole : 'Rober'
+
   const [form, setForm] = useState({
     sale_date: new Date().toISOString().split('T')[0],
     customer_name: '',
-    seller_name: (userProfile?.role ?? 'Rober') as SellerName,
+    seller_type: initialSellerType as 'Rober' | 'Cris' | 'External',
+    external_seller_name: '',
+    commission_pct: 10,
     product_id: params.get('product_id') ?? '',
     product_name: params.get('product_name') ?? '',
     sale_price: parseFloat(params.get('sale_price') ?? '0') || 0,
@@ -55,12 +60,25 @@ export default function SaleForm({ userProfile }: Props) {
   const total_production_cost = unit_total_cost * qty
   const total_machine_cost = unit_cost_machine * qty
 
-  // Ganancia a repartir total
-  const net_profit = total_sale_price - total_production_cost - total_machine_cost
-  const roberShare =
-    form.seller_name === 'Rober' ? net_profit * 0.7 : net_profit * 0.2
-  const crisShare =
-    form.seller_name === 'Cris' ? net_profit * 0.8 : net_profit * 0.3
+  // Comisión de vendedor externo
+  const isExternal = form.seller_type === 'External'
+  const commission_pct = isExternal ? Math.max(0, form.commission_pct || 0) : 0
+  const unit_seller_commission = isExternal ? unit_sale_price * (commission_pct / 100) : 0
+  const total_seller_commission = unit_seller_commission * qty
+
+  // Ganancia a repartir total entre Rober y Cris
+  const net_profit = total_sale_price - total_seller_commission - total_production_cost - total_machine_cost
+
+  // Nombre final del vendedor para guardar
+  const finalSellerName: SellerName = isExternal
+    ? form.external_seller_name.trim()
+      ? `${form.external_seller_name.trim()} (Ext)`
+      : 'Vendedor Externo'
+    : form.seller_type
+
+  const share = calculateProfitShare(net_profit, finalSellerName)
+  const roberShare = share.rober
+  const crisShare = share.cris
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -89,7 +107,22 @@ export default function SaleForm({ userProfile }: Props) {
 
     startTransition(async () => {
       try {
-        await registerSale(form)
+        await registerSale({
+          sale_date: form.sale_date,
+          customer_name: form.customer_name,
+          seller_name: finalSellerName,
+          seller_commission: unit_seller_commission,
+          product_id: form.product_id,
+          product_name: form.product_name,
+          sale_price: form.sale_price,
+          total_cost: form.total_cost,
+          cost_filament: form.cost_filament,
+          cost_electricity: form.cost_electricity,
+          cost_machine: form.cost_machine,
+          cost_labor: form.cost_labor,
+          notes: form.notes,
+          quantity: form.quantity,
+        })
         setSuccess(true)
         setTimeout(() => router.push('/sales'), 1800)
       } catch (err) {
@@ -116,20 +149,61 @@ export default function SaleForm({ userProfile }: Props) {
     <form onSubmit={handleSubmit} className="glass-card p-5 md:p-6 flex flex-col gap-5 animate-fade-in">
       <h2 className="text-base font-bold text-white">Datos de la Venta</h2>
 
-      {/* Fila: Fecha + Vendedor */}
-      <div className="grid grid-cols-2 gap-4">
+      {/* Fila: Fecha + Tipo Vendedor */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="text-xs text-gray-400 mb-1.5 block">Fecha *</label>
           <input type="date" name="sale_date" value={form.sale_date} onChange={handleChange} required />
         </div>
         <div>
-          <label className="text-xs text-gray-400 mb-1.5 block">Vendedor *</label>
-          <select name="seller_name" value={form.seller_name} onChange={handleChange}>
-            <option value="Rober">Rober</option>
-            <option value="Cris">Cris</option>
+          <label className="text-xs text-gray-400 mb-1.5 block">Vendedor / Canal *</label>
+          <select name="seller_type" value={form.seller_type} onChange={handleChange}>
+            <option value="Rober">Rober (70% / 30%)</option>
+            <option value="Cris">Cris (80% / 20%)</option>
+            <option value="External">Vendedor Externo / Revendedor (50% / 50%)</option>
           </select>
         </div>
       </div>
+
+      {/* Campos si es Vendedor Externo */}
+      {isExternal && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 animate-fade-in">
+          <div>
+            <label className="text-xs text-amber-300 font-semibold mb-1 flex items-center gap-1">
+              <UserCheck className="w-3.5 h-3.5" />
+              Nombre Vendedor Externo
+            </label>
+            <input
+              type="text"
+              name="external_seller_name"
+              value={form.external_seller_name}
+              onChange={handleChange}
+              placeholder="ej. Juan Pérez"
+              className="bg-gray-900 border-amber-500/40 text-white placeholder-gray-500 focus:border-amber-400"
+            />
+          </div>
+          <div>
+            <label className="text-xs text-amber-300 font-semibold mb-1 block">
+              Comisión Vendedor (%) *
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                name="commission_pct"
+                value={form.commission_pct || ''}
+                onChange={handleChange}
+                min={0}
+                max={100}
+                step="0.5"
+                placeholder="10"
+                className="bg-gray-900 border-amber-500/40 text-white pr-8 focus:border-amber-400"
+                required={isExternal}
+              />
+              <span className="absolute right-3 top-2.5 text-xs font-bold text-amber-400">%</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cliente + Producto */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -226,6 +300,16 @@ export default function SaleForm({ userProfile }: Props) {
           <span className="text-sm font-bold text-white">{formatARS(total_sale_price)}</span>
         </div>
 
+        {/* Comisión Vendedor Externo si aplica */}
+        {isExternal && total_seller_commission > 0 && (
+          <div className="flex justify-between items-center">
+            <span className="text-sm text-amber-300 font-medium">
+              ─ Comisión Vendedor ({commission_pct}%) {qty > 1 ? `(${qty} × ${formatARS(unit_seller_commission)})` : ''}
+            </span>
+            <span className="text-sm font-semibold text-amber-400">−{formatARS(total_seller_commission)}</span>
+          </div>
+        )}
+
         {/* Costo Producción */}
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-400">
@@ -247,7 +331,7 @@ export default function SaleForm({ userProfile }: Props) {
 
         {/* Ganancia a Repartir */}
         <div className="flex justify-between items-center">
-          <span className="text-sm font-semibold text-white">Ganancia a Repartir Total</span>
+          <span className="text-sm font-semibold text-white">Ganancia a Repartir Socios</span>
           <span className={`text-base font-bold ${net_profit >= 0 ? 'text-indigo-300' : 'text-red-400'}`}>
             {formatARS(net_profit)}
           </span>
@@ -262,7 +346,7 @@ export default function SaleForm({ userProfile }: Props) {
                 style={{ background: 'rgba(124,58,237,0.15)' }}
               >
                 <span className="text-xs text-gray-400 mb-0.5">
-                  Rober {form.seller_name === 'Rober' ? '(70%)' : '(20%)'}
+                  Rober {isExternal ? '(50%)' : form.seller_type === 'Rober' ? '(70%)' : '(20%)'}
                 </span>
                 <span className="text-sm font-bold text-purple-300">{formatARS(roberShare)}</span>
               </div>
@@ -271,7 +355,7 @@ export default function SaleForm({ userProfile }: Props) {
                 style={{ background: 'rgba(16,185,129,0.15)' }}
               >
                 <span className="text-xs text-gray-400 mb-0.5">
-                  Cris {form.seller_name === 'Cris' ? '(80%)' : '(30%)'}
+                  Cris {isExternal ? '(50%)' : form.seller_type === 'Cris' ? '(80%)' : '(30%)'}
                 </span>
                 <span className="text-sm font-bold text-emerald-300">{formatARS(crisShare)}</span>
               </div>

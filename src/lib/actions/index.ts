@@ -36,6 +36,7 @@ export interface RegisterSaleInput {
   sale_date: string
   customer_name: string
   seller_name: SellerName
+  seller_commission?: number
   product_id?: string
   product_name: string
   sale_price: number
@@ -66,9 +67,10 @@ export async function registerSale(input: RegisterSaleInput) {
   const cost_electricity = input.cost_electricity * qty
   const cost_machine = input.cost_machine * qty
   const cost_labor = input.cost_labor * qty
+  const seller_commission = (input.seller_commission ?? 0) * qty
 
-  // Ganancia a repartir total
-  const net_profit = total_sale_price - total_cost - cost_machine
+  // Ganancia a repartir total (descontando costos, fondo impresora y comisión del vendedor)
+  const net_profit = total_sale_price - total_cost - cost_machine - seller_commission
 
   // Reparto de ganancia total
   const share = calculateProfitShare(net_profit, input.seller_name)
@@ -85,6 +87,7 @@ export async function registerSale(input: RegisterSaleInput) {
       customer_name: input.customer_name || null,
       seller_id: user.id,
       seller_name: input.seller_name,
+      seller_commission,
       product_id: input.product_id || null,
       product_name: productNameToStore,
       sale_price: total_sale_price,

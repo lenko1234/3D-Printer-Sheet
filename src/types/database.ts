@@ -2,7 +2,7 @@
 // TIPOS DE BASE DE DATOS — generados desde el schema Supabase
 // ============================================================
 
-export type SellerName = 'Rober' | 'Cris'
+export type SellerName = 'Rober' | 'Cris' | string
 export type MaterialType = 'PLA' | 'PLA+' | 'PLA+ Silk' | 'PETG' | 'ABS' | 'TPU' | 'ASA'
 
 export interface Setting {
@@ -58,6 +58,7 @@ export interface Sale {
   customer_name: string | null
   seller_id: string | null
   seller_name: SellerName
+  seller_commission?: number
   product_id: string | null
   product_name: string
   sale_price: number

@@ -89,12 +89,21 @@ export default function SalesTableRow({ sale, isLast }: Props) {
               background:
                 sale.seller_name === 'Rober'
                   ? 'rgba(124,58,237,0.2)'
-                  : 'rgba(16,185,129,0.2)',
-              color: sale.seller_name === 'Rober' ? '#a78bfa' : '#6ee7b7',
+                  : sale.seller_name === 'Cris'
+                  ? 'rgba(16,185,129,0.2)'
+                  : 'rgba(245,158,11,0.2)',
+              color:
+                sale.seller_name === 'Rober'
+                  ? '#a78bfa'
+                  : sale.seller_name === 'Cris'
+                  ? '#6ee7b7'
+                  : '#fcd34d',
               border: `1px solid ${
                 sale.seller_name === 'Rober'
                   ? 'rgba(124,58,237,0.3)'
-                  : 'rgba(16,185,129,0.3)'
+                  : sale.seller_name === 'Cris'
+                  ? 'rgba(16,185,129,0.3)'
+                  : 'rgba(245,158,11,0.3)'
               }`,
             }}
           >
@@ -176,7 +185,7 @@ export default function SalesTableRow({ sale, isLast }: Props) {
               }}
             >
               <span className="text-xs text-purple-300 font-medium">
-                Rober {sale.seller_name === 'Rober' ? '(Vendedor 70%)' : '(Socio 20%)'}
+                Rober {sale.seller_name === 'Rober' ? '(Vendedor 70%)' : sale.seller_name === 'Cris' ? '(Socio 20%)' : '(Socio 50%)'}
               </span>
               <span className="text-base font-bold text-purple-200">
                 {formatARS(sale.rober_share)}
@@ -190,7 +199,7 @@ export default function SalesTableRow({ sale, isLast }: Props) {
               }}
             >
               <span className="text-xs text-emerald-300 font-medium">
-                Cris {sale.seller_name === 'Cris' ? '(Vendedor 80%)' : '(Socio 30%)'}
+                Cris {sale.seller_name === 'Cris' ? '(Vendedor 80%)' : sale.seller_name === 'Rober' ? '(Socio 30%)' : '(Socio 50%)'}
               </span>
               <span className="text-base font-bold text-emerald-200">
                 {formatARS(sale.cris_share)}
@@ -221,6 +230,12 @@ export default function SalesTableRow({ sale, isLast }: Props) {
                 <span className="text-gray-400">Precio Venta Total:</span>
                 <span className="font-bold text-white">{formatARS(sale.sale_price)}</span>
               </div>
+              {(sale.seller_commission ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-amber-300">− Comisión Vendedor:</span>
+                  <span className="font-semibold text-amber-400">−{formatARS(sale.seller_commission ?? 0)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-gray-400">− Costo Producción:</span>
                 <span className="font-semibold text-red-400">−{formatARS(sale.total_cost)}</span>
