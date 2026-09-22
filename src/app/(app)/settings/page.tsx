@@ -112,7 +112,12 @@ export default async function SettingsPage() {
                   className="w-3 h-3 rounded-full flex-shrink-0"
                   style={{
                     background:
-                      m.color?.toLowerCase().includes('rose') ? '#fb7185'
+                      m.color?.toLowerCase().includes('verde-rojo') ? 'linear-gradient(135deg, #22c55e 50%, #ef4444 50%)'
+                      : m.color?.toLowerCase().includes('azul-p') ? 'linear-gradient(135deg, #3b82f6 50%, #a855f7 50%)'
+                      : m.color?.toLowerCase().includes('celeste') ? '#38bdf8'
+                      : m.color?.toLowerCase().includes('rosa') ? '#f472b6'
+                      : m.color?.toLowerCase().includes('rojo') ? '#ef4444'
+                      : m.color?.toLowerCase().includes('rose') ? '#fb7185'
                       : m.color?.toLowerCase().includes('verde') ? '#22c55e'
                       : m.color?.toLowerCase().includes('surtido') ? 'linear-gradient(45deg, #f43f5e, #3b82f6, #10b981)'
                       : m.color?.toLowerCase() === 'dorado' ? '#f59e0b'
