@@ -1,7 +1,11 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { calculateProfitShare } from '@/lib/calculations'
+import {
+  calculateSaleDistribution,
+  getCrisTransferTotal,
+  getDistributableProfit,
+} from '@/lib/calculations'
 import type { SellerName, SettingsMap, DashboardStats, Sale } from '@/types/database'
 import { revalidatePath } from 'next/cache'
 
@@ -61,19 +65,16 @@ export async function registerSale(input: RegisterSaleInput) {
   const qty = Math.max(1, Math.round(input.quantity ?? 1))
 
   // Totales acumulados para la venta única de N unidades
-  const total_sale_price = input.sale_price * qty
-  const total_cost = input.total_cost * qty
-  const cost_filament = input.cost_filament * qty
-  const cost_electricity = input.cost_electricity * qty
-  const cost_machine = input.cost_machine * qty
-  const cost_labor = input.cost_labor * qty
-  const seller_commission = (input.seller_commission ?? 0) * qty
+  const total_sale_price = Math.round(input.sale_price * qty * 100) / 100
+  const seller_commission = Math.round((input.seller_commission ?? 0) * qty * 100) / 100
 
-  // Ganancia a repartir total (descontando costos, fondo impresora y comisión del vendedor)
-  const net_profit = total_sale_price - total_cost - cost_machine - seller_commission
-
-  // Reparto de ganancia total
-  const share = calculateProfitShare(net_profit, input.seller_name)
+  // Nueva distribución: se elimina el fondo de filamento (costos = 0),
+  // 23% al Fondo Impresora y el restante repartido 70% Rober / 30% Cris
+  const distribution = calculateSaleDistribution(
+    total_sale_price,
+    input.seller_name,
+    seller_commission,
+  )
 
   const productNameToStore =
     qty > 1 && !input.product_name.includes(`(x${qty})`)
@@ -91,14 +92,14 @@ export async function registerSale(input: RegisterSaleInput) {
       product_id: input.product_id || null,
       product_name: productNameToStore,
       sale_price: total_sale_price,
-      total_cost,
-      cost_filament,
-      cost_electricity,
-      cost_machine,
-      cost_labor,
-      machine_fund_contribution: cost_machine,
-      rober_share: share.rober,
-      cris_share: share.cris,
+      total_cost: 0,
+      cost_filament: 0,
+      cost_electricity: 0,
+      cost_machine: distribution.machine_fund,
+      cost_labor: 0,
+      machine_fund_contribution: distribution.machine_fund,
+      rober_share: distribution.rober,
+      cris_share: distribution.cris,
       notes: input.notes || null,
     })
     .select()
@@ -162,7 +163,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   )
   const total_invoiced = allSales.reduce((sum, s) => sum + s.sale_price, 0)
   const total_costs = allSales.reduce((sum, s) => sum + s.total_cost, 0)
-  const total_net_profit = allSales.reduce((sum, s) => sum + s.net_profit, 0)
+  const total_net_profit = allSales.reduce((sum, s) => sum + getDistributableProfit(s), 0)
   const total_rober = allSales.reduce((sum, s) => sum + s.rober_share, 0)
   const total_cris = allSales.reduce((sum, s) => sum + s.cris_share, 0)
 
@@ -170,9 +171,9 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const pendingSales = allSales.filter((s) => !s.is_distributed)
   const pending_rober = pendingSales.reduce((sum, s) => sum + s.rober_share, 0)
   const pending_cris = pendingSales.reduce((sum, s) => sum + s.cris_share, 0)
-  const pending_net_profit = pendingSales.reduce((sum, s) => sum + s.net_profit, 0)
+  const pending_net_profit = pendingSales.reduce((sum, s) => sum + getDistributableProfit(s), 0)
   const pending_cris_transfer = pendingSales.reduce(
-    (sum, s) => sum + s.cris_share + s.total_cost + s.machine_fund_contribution,
+    (sum, s) => sum + getCrisTransferTotal(s),
     0,
   )
 

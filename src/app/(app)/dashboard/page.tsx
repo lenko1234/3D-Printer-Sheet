@@ -1,5 +1,5 @@
 import { getDashboardStats } from '@/lib/actions'
-import { formatARS, formatPct } from '@/lib/calculations'
+import { REVENUE_DISTRIBUTION, formatARS } from '@/lib/calculations'
 import type { Metadata } from 'next'
 import SalesChart from '@/components/dashboard/SalesChart'
 import RecentSalesTable from '@/components/dashboard/RecentSalesTable'
@@ -66,7 +66,11 @@ export default async function DashboardPage() {
           value={formatARS(isRober ? stats.total_rober : stats.total_cris)}
           icon={<ShoppingBag className="w-5 h-5" />}
           color={isRober ? '#7c3aed' : '#10b981'}
-          sub={isRober ? 'Rober vende 70% · recibe 20%' : 'Cris vende 80% · recibe 30%'}
+          sub={
+            isRober
+              ? `${Math.round(REVENUE_DISTRIBUTION.rober_share_of_distributable * 100)}% repartible (${((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * REVENUE_DISTRIBUTION.rober_share_of_distributable * 100).toFixed(1).replace('.', ',')}% total)`
+              : `${Math.round(REVENUE_DISTRIBUTION.cris_share_of_distributable * 100)}% repartible (${((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * REVENUE_DISTRIBUTION.cris_share_of_distributable * 100).toFixed(1).replace('.', ',')}% total)`
+          }
           highlight
         />
       </div>

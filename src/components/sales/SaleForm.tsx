@@ -3,7 +3,11 @@
 import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { registerSale } from '@/lib/actions'
-import { calculateProfitShare, formatARS } from '@/lib/calculations'
+import {
+  REVENUE_DISTRIBUTION,
+  calculateSaleDistribution,
+  formatARS,
+} from '@/lib/calculations'
 import type { SellerName } from '@/types/database'
 import { Loader2, CheckCircle2, UserCheck } from 'lucide-react'
 
@@ -53,21 +57,13 @@ export default function SaleForm({ userProfile }: Props) {
 
   const qty = Math.max(1, form.quantity || 1)
   const unit_sale_price = form.sale_price
-  const unit_total_cost = form.total_cost
-  const unit_cost_machine = form.cost_machine
-
-  const total_sale_price = unit_sale_price * qty
-  const total_production_cost = unit_total_cost * qty
-  const total_machine_cost = unit_cost_machine * qty
+  const total_sale_price = Math.round(unit_sale_price * qty * 100) / 100
 
   // Comisión de vendedor externo
   const isExternal = form.seller_type === 'External'
   const commission_pct = isExternal ? Math.max(0, form.commission_pct || 0) : 0
   const unit_seller_commission = isExternal ? unit_sale_price * (commission_pct / 100) : 0
-  const total_seller_commission = unit_seller_commission * qty
-
-  // Ganancia a repartir total entre Rober y Cris
-  const net_profit = total_sale_price - total_seller_commission - total_production_cost - total_machine_cost
+  const total_seller_commission = Math.round(unit_seller_commission * qty * 100) / 100
 
   // Nombre final del vendedor para guardar
   const finalSellerName: SellerName = isExternal
@@ -76,9 +72,16 @@ export default function SaleForm({ userProfile }: Props) {
       : 'Vendedor Externo'
     : form.seller_type
 
-  const share = calculateProfitShare(net_profit, finalSellerName)
-  const roberShare = share.rober
-  const crisShare = share.cris
+  // Nueva distribución centralizada (23% Fondo Impresora, 77% repartible 70/30)
+  const distribution = calculateSaleDistribution(
+    total_sale_price,
+    finalSellerName,
+    total_seller_commission,
+  )
+  const machineFundPctLabel = Math.round(REVENUE_DISTRIBUTION.machine_fund_pct * 100)
+  const distributablePctLabel = Math.round((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * 100)
+  const roberPctLabel = Math.round(REVENUE_DISTRIBUTION.rober_share_of_distributable * 100)
+  const crisPctLabel = Math.round(REVENUE_DISTRIBUTION.cris_share_of_distributable * 100)
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -115,11 +118,11 @@ export default function SaleForm({ userProfile }: Props) {
           product_id: form.product_id,
           product_name: form.product_name,
           sale_price: form.sale_price,
-          total_cost: form.total_cost,
-          cost_filament: form.cost_filament,
-          cost_electricity: form.cost_electricity,
-          cost_machine: form.cost_machine,
-          cost_labor: form.cost_labor,
+          total_cost: 0,
+          cost_filament: 0,
+          cost_electricity: 0,
+          cost_machine: distribution.machine_fund / qty,
+          cost_labor: 0,
           notes: form.notes,
           quantity: form.quantity,
         })
@@ -158,8 +161,8 @@ export default function SaleForm({ userProfile }: Props) {
         <div>
           <label className="text-xs text-gray-400 mb-1.5 block">Vendedor / Canal *</label>
           <select name="seller_type" value={form.seller_type} onChange={handleChange}>
-            <option value="Rober">Rober (70% / 30%)</option>
-            <option value="Cris">Cris (80% / 20%)</option>
+            <option value="Rober">Rober ({roberPctLabel}% / {crisPctLabel}%)</option>
+            <option value="Cris">Cris ({roberPctLabel}% / {crisPctLabel}%)</option>
             <option value="External">Vendedor Externo / Revendedor (50% / 50%)</option>
           </select>
         </div>
@@ -219,8 +222,8 @@ export default function SaleForm({ userProfile }: Props) {
         </div>
       </div>
 
-      {/* Cantidad + Precios Unitarios */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Cantidad + Precio Unitario */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="text-xs text-gray-400 mb-1.5 block">Cantidad *</label>
           <input
@@ -247,35 +250,6 @@ export default function SaleForm({ userProfile }: Props) {
             required
           />
         </div>
-        <div>
-          <label className="text-xs text-gray-400 mb-1.5 block">Costo Unitario Producción (ARS) *</label>
-          <input
-            type="number"
-            name="total_cost"
-            value={form.total_cost || ''}
-            onChange={handleChange}
-            min={0}
-            step="any"
-            placeholder="Filamento + luz + mano de obra"
-            required
-          />
-        </div>
-      </div>
-
-      {/* Fondo Impresora */}
-      <div>
-        <label className="text-xs text-gray-400 mb-1.5 block">Fondo Impresora (ARS por unidad)</label>
-        <input
-          type="number"
-          name="cost_machine"
-          value={form.cost_machine || ''}
-          readOnly
-          className="bg-gray-900 border-gray-800 text-blue-300 font-semibold cursor-not-allowed"
-          placeholder="Se calcula igual al costo de producción por unidad"
-        />
-        <p className="text-xs text-gray-600 mt-1">
-          Igual al Costo de Producción por unidad (se acumula en el pozo hasta cubrir el costo de la impresora)
-        </p>
       </div>
 
       {/* Preview Ganancia — desglose claro */}
@@ -310,20 +284,12 @@ export default function SaleForm({ userProfile }: Props) {
           </div>
         )}
 
-        {/* Costo Producción */}
+        {/* Fondo Impresora (23%) */}
         <div className="flex justify-between items-center">
           <span className="text-sm text-gray-400">
-            ─ Costo Producción {qty > 1 ? `(${qty} × ${formatARS(unit_total_cost)})` : ''}
+            ─ Fondo Impresora ({machineFundPctLabel}%)
           </span>
-          <span className="text-sm font-medium text-red-400">−{formatARS(total_production_cost)}</span>
-        </div>
-
-        {/* Fondo Impresora */}
-        <div className="flex justify-between items-center">
-          <span className="text-sm text-gray-400">
-            ─ Fondo Impresora {qty > 1 ? `(${qty} × ${formatARS(unit_cost_machine)})` : ''}
-          </span>
-          <span className="text-sm font-medium text-blue-400">−{formatARS(total_machine_cost)}</span>
+          <span className="text-sm font-medium text-blue-400">−{formatARS(distribution.machine_fund)}</span>
         </div>
 
         {/* Divisor */}
@@ -331,14 +297,16 @@ export default function SaleForm({ userProfile }: Props) {
 
         {/* Ganancia a Repartir */}
         <div className="flex justify-between items-center">
-          <span className="text-sm font-semibold text-white">Ganancia a Repartir Socios</span>
-          <span className={`text-base font-bold ${net_profit >= 0 ? 'text-indigo-300' : 'text-red-400'}`}>
-            {formatARS(net_profit)}
+          <span className="text-sm font-semibold text-white">
+            Ganancia Repartible {!isExternal ? `(${distributablePctLabel}%)` : ''}
+          </span>
+          <span className={`text-base font-bold ${distribution.distributable_profit >= 0 ? 'text-indigo-300' : 'text-red-400'}`}>
+            {formatARS(distribution.distributable_profit)}
           </span>
         </div>
 
         {/* Splits */}
-        {net_profit > 0 && (
+        {distribution.distributable_profit > 0 && (
           <>
             <div className="grid grid-cols-2 gap-2 mt-1 pt-2 border-t" style={{ borderColor: 'rgba(55,65,81,0.4)' }}>
               <div
@@ -346,29 +314,29 @@ export default function SaleForm({ userProfile }: Props) {
                 style={{ background: 'rgba(124,58,237,0.15)' }}
               >
                 <span className="text-xs text-gray-400 mb-0.5">
-                  Rober {isExternal ? '(50%)' : form.seller_type === 'Rober' ? '(70%)' : '(20%)'}
+                  Rober {isExternal ? '(50%)' : `(${roberPctLabel}% · ${(distribution.rober_effective_pct * 100).toFixed(1).replace('.', ',')}%)`}
                 </span>
-                <span className="text-sm font-bold text-purple-300">{formatARS(roberShare)}</span>
+                <span className="text-sm font-bold text-purple-300">{formatARS(distribution.rober)}</span>
               </div>
               <div
                 className="flex flex-col items-center p-2 rounded-lg"
                 style={{ background: 'rgba(16,185,129,0.15)' }}
               >
                 <span className="text-xs text-gray-400 mb-0.5">
-                  Cris {isExternal ? '(50%)' : form.seller_type === 'Cris' ? '(80%)' : '(30%)'}
+                  Cris {isExternal ? '(50%)' : `(${crisPctLabel}% · ${(distribution.cris_effective_pct * 100).toFixed(1).replace('.', ',')}%)`}
                 </span>
-                <span className="text-sm font-bold text-emerald-300">{formatARS(crisShare)}</span>
+                <span className="text-sm font-bold text-emerald-300">{formatARS(distribution.cris)}</span>
               </div>
             </div>
             <div className="flex justify-between items-center pt-2 mt-1 border-t border-emerald-500/20">
               <div className="flex flex-col">
                 <span className="text-xs font-bold text-emerald-300">Total a transferir a Cris</span>
                 <span className="text-[10px] text-gray-400">
-                  Cris: {formatARS(crisShare)} · Costo: {formatARS(total_production_cost)} · Impresora: {formatARS(total_machine_cost)}
+                  Cris: {formatARS(distribution.cris)} · Fondo Impresora: {formatARS(distribution.machine_fund)}
                 </span>
               </div>
               <span className="text-sm font-extrabold text-emerald-300">
-                {formatARS(crisShare + total_production_cost + total_machine_cost)}
+                {formatARS(distribution.cris_transfer)}
               </span>
             </div>
           </>

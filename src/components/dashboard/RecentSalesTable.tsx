@@ -1,5 +1,5 @@
 import type { Sale } from '@/types/database'
-import { formatARS } from '@/lib/calculations'
+import { formatARS, getDistributableProfit } from '@/lib/calculations'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import DeleteSaleButton from '@/components/sales/DeleteSaleButton'
@@ -51,7 +51,7 @@ export default function RecentSalesTable({ sales }: Props) {
           <div className="flex items-center gap-2 flex-shrink-0">
             <div className="text-right">
               <p className="text-sm font-bold text-white">{formatARS(sale.sale_price)}</p>
-              <p className="text-xs text-emerald-400">+{formatARS(sale.net_profit)}</p>
+              <p className="text-xs text-emerald-400">+{formatARS(getDistributableProfit(sale))}</p>
             </div>
             <DeleteSaleButton saleId={sale.id} productName={sale.product_name} />
           </div>

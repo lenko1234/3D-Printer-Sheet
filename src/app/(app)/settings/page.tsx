@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { formatARS } from '@/lib/calculations'
+import { REVENUE_DISTRIBUTION, formatARS } from '@/lib/calculations'
 import type { Metadata } from 'next'
 import { getPublicSettings } from '@/lib/actions'
 
@@ -60,39 +60,44 @@ export default async function SettingsPage() {
 
       {/* Fórmulas de reparto */}
       <div className="glass-card p-5 flex flex-col gap-4">
-        <h2 className="text-sm font-semibold text-white">Reglas de Reparto</h2>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-white">Reglas de Reparto Vigentes</h2>
+          <span className="text-xs text-gray-500">Sin fondo de filamento</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div
+            className="p-4 rounded-xl"
+            style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.25)' }}
+          >
+            <p className="text-sm font-semibold text-blue-300 mb-1">Fondo Impresora</p>
+            <p className="text-2xl font-bold text-blue-200">
+              {Math.round(REVENUE_DISTRIBUTION.machine_fund_pct * 100)}%
+            </p>
+            <p className="text-xs text-gray-400 mt-1">Sobre el total de cada venta</p>
+          </div>
           <div
             className="p-4 rounded-xl"
             style={{ background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.25)' }}
           >
-            <p className="text-sm font-semibold text-purple-300 mb-2">Rober vende</p>
-            <div className="flex flex-col gap-1">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Rober</span>
-                <span className="font-bold text-purple-300">70%</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Cris</span>
-                <span className="font-bold text-emerald-300">30%</span>
-              </div>
-            </div>
+            <p className="text-sm font-semibold text-purple-300 mb-1">Rober</p>
+            <p className="text-2xl font-bold text-purple-200">
+              {((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * REVENUE_DISTRIBUTION.rober_share_of_distributable * 100).toFixed(1).replace('.', ',')}%
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              {Math.round(REVENUE_DISTRIBUTION.rober_share_of_distributable * 100)}% del {Math.round((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * 100)}% repartible
+            </p>
           </div>
           <div
             className="p-4 rounded-xl"
             style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.25)' }}
           >
-            <p className="text-sm font-semibold text-emerald-300 mb-2">Cris vende</p>
-            <div className="flex flex-col gap-1">
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Cris</span>
-                <span className="font-bold text-emerald-300">80%</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-gray-400">Rober</span>
-                <span className="font-bold text-purple-300">20%</span>
-              </div>
-            </div>
+            <p className="text-sm font-semibold text-emerald-300 mb-1">Cris</p>
+            <p className="text-2xl font-bold text-emerald-200">
+              {((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * REVENUE_DISTRIBUTION.cris_share_of_distributable * 100).toFixed(1).replace('.', ',')}%
+            </p>
+            <p className="text-xs text-gray-400 mt-1">
+              {Math.round(REVENUE_DISTRIBUTION.cris_share_of_distributable * 100)}% del {Math.round((1 - REVENUE_DISTRIBUTION.machine_fund_pct) * 100)}% repartible
+            </p>
           </div>
         </div>
       </div>

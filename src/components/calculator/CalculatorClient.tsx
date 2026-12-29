@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { calculatePieceCost, formatARS } from '@/lib/calculations'
+import { REVENUE_DISTRIBUTION, calculatePieceCost, formatARS } from '@/lib/calculations'
 import { saveProduct, deleteProduct, updateProduct, getMaterials, getProducts } from '@/lib/actions'
 import type { Material, MaterialInput, SettingsMap, Product } from '@/types/database'
 import {
@@ -413,10 +413,10 @@ export default function CalculatorClient({
             <div className="flex items-center justify-between">
               <span className="text-xs text-blue-300 flex items-center gap-1.5">
                 <Wrench className="w-3.5 h-3.5" />
-                Fondo Impresora (Aporte A1 Mini)
+                Fondo Impresora ({Math.round(REVENUE_DISTRIBUTION.machine_fund_pct * 100)}% del precio)
               </span>
               <span className="text-xs font-semibold text-blue-400">
-                {formatARS(breakdown.cost_filament + breakdown.cost_electricity + breakdown.cost_labor)}
+                {formatARS(finalSuggestedPrice * REVENUE_DISTRIBUTION.machine_fund_pct)}
               </span>
             </div>
             <div className="border-t border-indigo-900/50 mt-1 pt-2.5 flex items-center justify-between">
